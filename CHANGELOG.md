@@ -1,4 +1,10 @@
 # Changelog
+## 0.1.1
+
+### Breaking Changes 🛠
+
+- (package) Ship only ES modules with TypeScript declarations by @florian-lefebvre in [#6](https://github.com/standard-community/standard-form/pull/6)
+
 ## 0.1.0
 
 ### New Features ✨
