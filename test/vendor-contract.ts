@@ -58,12 +58,13 @@ export function testVendorContract(name: string, schemas: VendorContract) {
 			);
 		});
 
-		if (schemas.asyncSchema !== null) {
+		const { asyncSchema } = schemas;
+		if (asyncSchema !== null) {
 			it('awaits async validation', async () => {
 				const formData = new FormData();
 				formData.set('name', 'Ben');
 
-				const result = await parseFormData(schemas.asyncSchema, formData);
+				const result = await parseFormData(asyncSchema, formData);
 
 				assert.equal(result.issues, undefined);
 				assert.deepEqual(result.value, { name: 'Ben' });
