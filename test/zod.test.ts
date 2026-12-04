@@ -12,6 +12,8 @@ testVendorContract('zod', {
 	asyncSchema: z.object({ name: z.string().refine(async (value) => value === 'Ben') }),
 	formDataSchema: z.instanceof(FormData),
 	booleanArraySchema: z.object({ flags: z.array(z.boolean()) }),
+	numberArraySchema: z.object({ scores: z.array(z.number()) }),
+	defaultCheckboxSchema: z.object({ notify: z.boolean().default(true), notifyEmail: z.string() }),
 	checkboxSchema: z.object({ checked: z.boolean(), unchecked: z.boolean() }),
 	nullableStringSchema: z.object({
 		value: z.string().nullable(),

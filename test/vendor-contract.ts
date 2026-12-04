@@ -9,6 +9,8 @@ export type VendorContract = {
 	asyncSchema: StandardSchemaV1<unknown, { name: string }> | null;
 	formDataSchema: StandardSchemaV1<unknown, FormData>;
   booleanArraySchema: StandardSchemaV1<unknown, { flags: boolean[] }>;
+	numberArraySchema: StandardSchemaV1<unknown, { scores: number[] }>;
+	defaultCheckboxSchema: StandardSchemaV1<unknown, { notify: boolean; notifyEmail: string }>;
   checkboxSchema: StandardSchemaV1<unknown, { checked: boolean; unchecked: boolean }>;
   nullableStringSchema: StandardSchemaV1<
 		unknown,
@@ -48,14 +50,7 @@ export function testVendorContract(name: string, schemas: VendorContract) {
 
 			const result = await parseFormData(schemas.invalidSchema, formData);
 
-			assert.ok(result.issues);
-			assert.equal(result.issues.length, 1);
-			assert.deepEqual(
-				[...(result.issues[0].path?.map((segment) =>
-					typeof segment === 'object' ? segment.key : segment,
-				) ?? [])],
-				['age'],
-			);
+			assertIssueAt(result, ['age']);
 		});
 
 		const { asyncSchema } = schemas;
@@ -103,6 +98,41 @@ export function testVendorContract(name: string, schemas: VendorContract) {
 				assert.equal(result.issues, undefined);
 				assert.deepEqual(result.value, { checked: true, unchecked: false });
 			}
+		});
+
+		it('uses a missing checkbox default when a sibling name shares its prefix', async () => {
+			const form = new FormData();
+			const notifyEmail = 'person@example.test';
+			form.set('notifyEmail', notifyEmail);
+
+			const missing = await parseFormData(schemas.defaultCheckboxSchema, form);
+			assert.equal(missing.issues, undefined);
+			assert.deepEqual(missing.value, { notify: true, notifyEmail });
+
+			form.set('notify', 'false');
+			const submitted = await parseFormData(schemas.defaultCheckboxSchema, form);
+			assert.equal(submitted.issues, undefined);
+			assert.deepEqual(submitted.value, { notify: false, notifyEmail });
+		});
+
+		it('coerces empty numeric array elements to zero', async () => {
+			const form = new FormData();
+			form.append('scores', '5');
+			form.append('scores', '');
+
+			const result = await parseFormData(schemas.numberArraySchema, form);
+			assert.equal(result.issues, undefined);
+			assert.deepEqual(result.value, { scores: [5, 0] });
+
+			form.append('scores', 'abc');
+			assertIssueAt(await parseFormData(schemas.numberArraySchema, form), ['scores', 2]);
+		});
+
+		it('rejects an empty scalar number', async () => {
+			const form = new FormData();
+			form.set('age', '');
+
+			assertIssueAt(await parseFormData(schemas.invalidSchema, form), ['age']);
 		});
 
 		it('converts empty strings to null when requested', async () => {
@@ -154,4 +184,13 @@ export function testVendorContract(name: string, schemas: VendorContract) {
 			assert.deepEqual(result.value, { expected: 42, unexpected: 'extra' });
 		});
 	});
+}
+
+function assertIssueAt(result: StandardSchemaV1.Result<unknown>, path: PropertyKey[]) {
+	assert.ok(result.issues);
+	assert.equal(result.issues.length, 1);
+	assert.ok(result.issues[0].path);
+	assert.deepEqual(Array.from(result.issues[0].path, (segment) =>
+		typeof segment === 'object' ? segment.key : segment
+	), path);
 }

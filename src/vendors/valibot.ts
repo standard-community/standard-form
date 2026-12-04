@@ -1,5 +1,6 @@
 import type * as v from 'valibot';
 import {
+	hasFormDataKeyOrNested,
 	hasFormDataKeyWithPrefix,
 	coerceFormNumber,
 	isTrueFormValue,
@@ -67,6 +68,11 @@ function convertObject(formData: FormData, schema: AnyObjectSchema, prefix = '',
 			const hasNestedKeys = hasFormDataKeyWithPrefix(formData.keys(), `${name}.`);
 			result[key] = hasNestedKeys ? nested : getDefault(child) ?? nested;
 		} else if (base.type === 'boolean') {
+			if (
+				(child.type === 'optional' || child.type === 'exact_optional' || child.type === 'nullish') &&
+				getDefault(child) !== undefined &&
+				!hasFormDataKeyOrNested(formData.keys(), name)
+			) continue;
 			const value = formData.get(name);
 			result[key] = isTrueFormValue(value)
 				? true
@@ -78,7 +84,10 @@ function convertObject(formData: FormData, schema: AnyObjectSchema, prefix = '',
 			result[key] = coerceFormNumber(value);
 		} else if (base.type === 'array') {
 			if (!isArraySchema(base)) continue;
-			result[key] = formData.getAll(name).map((value) => convertValue(value, base.item, options));
+			const values = formData.getAll(name);
+			result[key] = unwrap(base.item).type === 'number'
+				? values.map(Number)
+				: values.map((value) => convertValue(value, base.item, options));
 		} else if (base.type === 'variant') {
 			if (!isVariantSchema(base)) continue;
 			const variant = base;
@@ -124,7 +133,6 @@ function convertValue(value: FormDataEntryValue | null, schema: AnySchema, optio
 	const base = unwrap(schema);
 	if (options.convertEmptyStringsToNull && value === '' && base.type === 'string') return null;
 	if (value === null) return getDefault(schema) ?? null;
-	if (base.type === 'number') return coerceFormNumber(value);
 	if (base.type === 'boolean') {
 		return isTrueFormValue(value)
 			? true

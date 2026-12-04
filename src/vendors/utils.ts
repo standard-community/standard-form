@@ -34,7 +34,11 @@ export function hasFormDataKeyWithPrefix(keys: Iterable<string>, prefix: string)
 }
 
 export function hasFormDataKeyOrNested(keys: Iterable<string>, key: string): boolean {
-	return hasFormDataKeyWithPrefix(keys, `${key}.`) || hasFormDataKeyWithPrefix(keys, key);
+	const nestedPrefix = `${key}.`;
+	for (const formKey of keys) {
+		if (formKey === key || formKey.startsWith(nestedPrefix)) return true;
+	}
+	return false;
 }
 
 export const validationMapper = new Map<string, ToFormInputFn>();

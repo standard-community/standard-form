@@ -1,5 +1,6 @@
 import type { BaseType } from 'arktype';
 import {
+	hasFormDataKeyOrNested,
 	hasFormDataKeyWithPrefix,
 	coerceFormNumber,
 	isTrueFormValue,
@@ -101,6 +102,7 @@ function convertObject(formData: FormData, node: ArkTypeNode, prefix = '', optio
 					? defaultValue()
 					: {};
 		} else if (matches(childNode, 'boolean')) {
+			if (getValue(property, 'default') !== undefined && !hasFormDataKeyOrNested(formData.keys(), name)) continue;
 			const value = formData.get(name);
 			result[key] = isTrueFormValue(value)
 				? true
@@ -144,7 +146,7 @@ function matches(node: unknown, kind: string) {
 
 function coerce(value: FormDataEntryValue, node: unknown, options: Options) {
 	if (options.convertEmptyStringsToNull && value === '' && matches(node, 'string')) return null;
-	if (matches(node, 'number')) return coerceFormNumber(value);
+	if (matches(node, 'number')) return Number(value);
 	if (matches(node, 'boolean')) {
 		return isTrueFormValue(value);
 	}
