@@ -1,4 +1,14 @@
 # Changelog
+## 0.1.2
+
+### Bug Fixes 🐛
+
+- Preserve checkbox defaults and coerce empty numeric array entries to zero by @florian-lefebvre in [#9](https://github.com/standard-community/standard-form/pull/9)
+
+### Internal Changes 🔧
+
+- Pin checkout in the changelog preview workflow by @florian-lefebvre in [#8](https://github.com/standard-community/standard-form/pull/8)
+
 ## 0.1.1
 
 ### Breaking Changes 🛠
