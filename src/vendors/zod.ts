@@ -72,7 +72,7 @@ function formDataToObject<T extends zCore.$ZodObject>(
 			// use default value when key is undefined
 			if (
 				hasZodType<zCore.$ZodDefault>(validator, 'default') &&
-			!hasFormDataKeyOrNested(formKeys, prefixedKey)
+				!hasFormDataKeyOrNested(formKeys, prefixedKey)
 			) {
 				obj[key] =
 					validator._zod.def.defaultValue instanceof Function
@@ -138,7 +138,7 @@ function handleFormDataGetAll(
 	const entries = Array.from(formData.getAll(key));
 	const elementValidator = validator._zod.def.element;
 	if (hasZodType<zCore.$ZodNumber>(elementValidator, 'number')) {
-		return entries.map((value) => coerceFormNumber(value));
+		return entries.map(Number);
 	} else if (hasZodType<zCore.$ZodBoolean>(elementValidator, 'boolean')) {
 		return entries.map((v) =>
 			isTrueFormValue(v)

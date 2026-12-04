@@ -14,6 +14,8 @@ testVendorContract('valibot', {
 	}),
 	formDataSchema: v.instance(FormData),
 	booleanArraySchema: v.object({ flags: v.array(v.boolean()) }),
+	numberArraySchema: v.object({ scores: v.array(v.number()) }),
+	defaultCheckboxSchema: v.object({ notify: v.optional(v.boolean(), true), notifyEmail: v.string() }),
 	checkboxSchema: v.object({ checked: v.boolean(), unchecked: v.boolean() }),
 	nullableStringSchema: v.object({
 		value: v.nullable(v.string()),
