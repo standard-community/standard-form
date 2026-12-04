@@ -1,3 +1,25 @@
+# Source: https://github.com/getsentry/craft/blob/0ff75896d43285ca376c7254e8143bac23acd429/.github/workflows/changelog-preview.yml
+# Copyright (c) 2018 Sentry (https://sentry.io) and individual contributors.
+# All rights reserved.
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy of
+# this software and associated documentation files (the "Software"), to deal in
+# the Software without restriction, including without limitation the rights to
+# use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+# of the Software, and to permit persons to whom the Software is furnished to do
+# so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
 name: Changelog Preview
 on:
   pull_request_target:
@@ -11,5 +33,95 @@ permissions:
 jobs:
   changelog-preview:
     name: Preview Changelog
-    uses: getsentry/craft/.github/workflows/changelog-preview.yml@0ff75896d43285ca376c7254e8143bac23acd429 # v2
-    secrets: inherit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        id: checkout-merge
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
+          persist-credentials: false
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: steps.checkout-merge.outcome == 'failure'
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Install Craft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          craft_url=$(gh api repos/getsentry/craft/releases/latest \
+            --jq '.assets[] | select(.name == "craft") | .browser_download_url')
+          sudo curl -fsSL -o /usr/local/bin/craft "$craft_url"
+          sudo chmod +x /usr/local/bin/craft
+          test -s /usr/local/bin/craft
+          craft --version
+
+      - name: Generate Changelog Preview
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CRAFT_LOG_LEVEL: Warn
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          result=$(craft changelog --pr "$PR_NUMBER" --format json 2>/dev/null || echo '{}')
+          changelog=$(jq -r '.changelog // ""' <<< "$result")
+          if [[ $(jq -r '.prSkipped // false' <<< "$result") == true ]]; then
+            changelog="_This PR will not appear in the changelog._"
+          elif [[ -z "$changelog" ]]; then
+            changelog="_No changelog entries will be generated from this PR._"
+          fi
+
+          if [[ $(jq -r '.versioningPolicy' <<< "$result") == calver ]]; then
+            heading="Changelog Preview"
+            badge=""
+          else
+            heading="Semver Impact of This PR"
+            case $(jq -r '.bumpType' <<< "$result") in
+              major) badge="🔴 **Major** (breaking changes)" ;;
+              minor) badge="🟡 **Minor** (new features)" ;;
+              patch) badge="🟢 **Patch** (bug fixes)" ;;
+              *) badge="⚪ **None** (no version bump detected)" ;;
+            esac
+          fi
+
+          comment_file=$(mktemp)
+          trap 'rm -f "$comment_file"' EXIT
+          cat > "$comment_file" <<EOF
+          <!-- craft-changelog-preview -->
+          ## ${heading}
+
+          ${badge}
+
+          <details>
+          <summary>📋 Changelog Preview</summary>
+
+          This is how your changes will appear in the changelog.
+          Entries from this PR are highlighted with a left border (blockquote style).
+
+          ---
+
+          ${changelog}
+
+          ---
+
+          </details>
+
+          <sub>🤖 This preview updates automatically when you update the PR.</sub>
+          EOF
+
+          comments="repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments"
+          comment_id=$(gh api "$comments" \
+            --jq 'first(.[] | select(.body | contains("<!-- craft-changelog-preview -->")) | .id) // empty')
+          if [[ -n "$comment_id" ]]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment_id" -F body=@"$comment_file"
+          else
+            gh api -X POST "$comments" -F body=@"$comment_file"
+          fi
